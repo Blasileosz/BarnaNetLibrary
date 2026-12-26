@@ -2,6 +2,8 @@
 
 ## TODO
 - [x] Alarms
+	- [ ] After a week of running, the (last?) alarm is not triggered
+	- [ ] Could add debug endpoints to get the next alarm time and the alarm timer
 - [x] Test sunrise
 - [x] Azure IoT HUB integration
 	- The MQTT client only works with Azure at the moment
@@ -16,9 +18,9 @@
 	- The system cannot have multiple commands processing at the same time, since the whole server halts until the task replies
 	- The TCP server will need a new task for the queue (ingress and egress task?)
 - [ ] Test flashing from Github Codespace using port forwarding
-- [ ] Azure Device Twin
-	- [ ] Expose a function to the parent project to update the twin
-	- [ ] Best use would be to store the project name, so the web app wouldn't need to query it every time to display the different UI per project
+- [x] Azure Device Twin
+	- [x] Expose a function to the parent project to update the twin
+	- [x] Best use would be to store the project name, so the web app wouldn't need to query it every time to display the different UI per project
 - [ ] Test [QEMU emulation](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/tools/qemu.html)
 - [ ] Add OTA update functionality
 - [ ] Home Assistant integration
@@ -75,37 +77,19 @@
 	- `B_SendReplyCommand`: after filling a command's body, this function populates the header and sends it to the destination task
 	- `B_RelayCommand`: used by comms tasks, relays a command to another task
 
-## API
-- The library contains helper classes and functions to build and parse commands
-	- The `Command` class represents a BarnaNet command structure
-		- It has helper functions to get and set the header fields and to get and set the body bytes
-		- It can convert itself to and from bytes
+## API client
+- The API client was moved to a separate repository: BarnaNet-APIClient
+- See its docs for more information
 
-	- The `Connection` class is a TCP client
+## Systems
 
-	- The `Service` class is a super-class for all services (tasks)
-		- Each service should implement static methods to build and parse commands
-		- The function naming convention is `Build_<OP>_<CommandName>` and `Parse_<OP>_<request OP>_<CommandName>` (Both GET and SET can have individual response and error parsers)
-		- The `Build_` functions should return a `Command` object
-			- These can throw error, as the explorer will catch them and display the error message
-		- The `Parse_RES_` or `Parse_ERR_` functions should return a string representation of the command
-
-- The alarm API is implemented in the [AlarmService](/api/AlarmService.py) file
-
-- Additionally, it includes a simple GUI explorer to test the API endpoints
-	- The explorer is built using the [Textual](https://textual.textualize.io/) library
-	- See usage example in the [api/test/libraryExplorer.py](api/test/libraryExplorer.py) file
-		- The app takes a list of classes as arguments, that inherit from the `Service` class. It will display the defined build commands in tabs to allow easy testing.
-		- If the the build functions have python style docstrings, the explorer GUI will display them
-		- It also takes an IP and a port to connect to the device. This way, the generated commands can be sent to the device and the responses are displayed in the GUI as well.
-
-## WIFI
+### WIFI
 For definition, see [B_wifi.h](/B_wifi.h)
 - Simple station WIFI driver
 - Credentials could be stored in the sdkconfig as well, but this way they are not committed to the repository
 - To connect, call the `B_WifiConnect` function
 
-## TIME
+### TIME
 For definition, see [B_time.h](/B_time.h)
 - [ESP-IDF time documentation](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/system_time.html)
 - Defines a 32bit type `B_timepart_t` that holds the hours, minutes and seconds of a timestamp
@@ -118,11 +102,11 @@ For definition, see [B_time.h](/B_time.h)
 	- To get the data, I used the [NOAA calculator](https://gml.noaa.gov/grad/solcalc/), exported the [table](https://gml.noaa.gov/grad/solcalc/table.php?lat=47.896076&lon=20.380324&year=2025), removed DST in excel and parsed it
 	- Or use the [python script](/utils/bakeSun.py) to cook up the table
 
-## COLOR
+### COLOR
 For definition, see [B_colorUtil.h](/B_colorUtil.h)
 - Defines an RGB structure and several color manipulation functions
 
-## WS2812
+### WS2812
 For definition, see [B_WS2812.h](/B_WS2812.h)
 - [RMT LED example](https://github.com/espressif/esp-idf/tree/f404fe96b17692e3f1de536a3d73a180cdb53b42/examples/peripherals/rmt/led_strip/main)
 - [ESP-IDF RMT documentation](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/rmt.html)
@@ -134,7 +118,7 @@ For definition, see [B_WS2812.h](/B_WS2812.h)
 - The `B_WS2812_Transmit` function sends the color data to the LEDs
 - The RMT channel and encoders can be cleaned up using the `B_WS2812_CleanupRMT` function
 
-## TCP Server
+### TCP Server
 For definition, see [B_tcpServer.h](/B_tcpServer.h)
 - Task function: `B_TCPIngressTask`
 - For the task parameter, the given `B_TCPIngressTaskParameter` struct should be filled
@@ -149,7 +133,7 @@ For definition, see [B_tcpServer.h](/B_tcpServer.h)
 
 ![TCP command flow](./images/TCP_Flow_New.svg)
 
-## Alarm
+### Alarm
 For definition, see [B_alarm.h](/B_alarm.h)
 - [ESP-IDF timer and alarm documentation](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/gptimer.html)
 - Uses the GPTimer driver instead of ESP Timer (High Resolution Timer) because such high precision is not required
@@ -167,7 +151,7 @@ For definition, see [B_alarm.h](/B_alarm.h)
 	- The task then forwards the trigger-command to its destination
 - To add, remove, list or inspect alarms, please see the API
 
-## MQTT
+### MQTT
 - The backend is Azure IoT Hub
 - Could use the [Azure ESP SDK](https://learn.microsoft.com/en-us/azure/iot/tutorial-devkit-espressif-esp32-freertos-iot-hub) or an [MQTT client](https://learn.microsoft.com/en-us/azure/iot/iot-mqtt-connect-to-iot-hub) to interface with the backend
 	- The SDK is more robust, supporting more enterprise features like Digital Twins (reqires the [Azure IoT FreeRTOS Middleware](https://github.com/Azure/azure-iot-middleware-freertos/tree/main) and the [Azure SDK for C](https://github.com/Azure/azure-sdk-for-c/tree/main)) [examples](https://github.com/Azure/azure-sdk-for-c/blob/main/sdk/samples/iot/README.md)
@@ -224,7 +208,7 @@ For definition, see [B_alarm.h](/B_alarm.h)
 
 ![MQTT message flow](./images/MQTT_Flow_New.svg)
 
-## Device Admin
+### Device Admin
 For definition, see [B_deviceAdmin.h](/B_deviceAdmin.h)
 - Task function: `B_DeviceAdminTask`
 - For the task parameter, the given `B_DeviceAdminTaskParameter` struct should be filled
